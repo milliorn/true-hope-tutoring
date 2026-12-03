@@ -9,8 +9,10 @@ on:
     branches: ["main"]
 
 # One run per PR at a time. We let the current run finish so an in-progress
-# squash merge isn't interrupted mid-flight, and allow/deny runs apply in
-# event order.
+# squash merge isn't interrupted mid-flight. GitHub keeps only one pending
+# run per group: a newer event replaces an older pending one, so the latest
+# event's decision is the one that runs next (intermediate events may be
+# skipped, which is fine since each run re-reads the PR's current state).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
