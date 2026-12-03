@@ -55,26 +55,31 @@ jobs:
             echo "action=deny" >> "$GITHUB_OUTPUT"
           fi
 
-      # --auto queues the merge so all required branch protection checks must
-      # pass first (e.g. dependency-review) before the merge goes through.
+      # --auto queues the merge so merge-gatekeeper (the only required check
+      # on main, which waits for every other check, dependency-review and CI
+      # included) must pass before the merge goes through.
       # Nothing rebases out-of-date Dependabot PRs: this relies on the main
       # ruleset NOT requiring branches to be up to date. If that rule is ever
       # enabled, queued PRs will sit BEHIND forever until rebased.
-      # Approve only on open/reopen: a Dependabot rebase fires `synchronize`,
-      # and re-approving then just stacks duplicate reviews on the PR
-      # (#259 collected three). Re-queueing auto-merge is idempotent, so that
-      # still runs on every event.
+      # Approve only when no live approval from this workflow exists: a
+      # Dependabot rebase fires `synchronize`, and approving unconditionally
+      # stacked duplicate reviews (#259 collected three). Checking state
+      # rather than event type still re-approves if a review was dismissed or
+      # the first attempt failed. Re-queueing auto-merge is idempotent.
       - name: Allow — approve and merge
         if: steps.decision.outputs.action == 'allow'
-        env:
-          EVENT_ACTION: ${{ github.event.action }}
         run: |
-          if [[ "$EVENT_ACTION" != "synchronize" ]]; then
+          approved=$(gh pr view "$PR_URL" --json reviews \
+            --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
+          if [[ "$approved" == "0" ]]; then
             gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
           fi
           gh pr merge "$PR_URL" --squash --auto
 
+      # Leave the PR open instead of closing it: npm and Actions updates are
+      # grouped, so closing would drop every other safe bump in the group
+      # until Dependabot's next monthly run. A human decides instead.
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
         run: |
-          gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
+          gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
