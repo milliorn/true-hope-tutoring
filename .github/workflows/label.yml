@@ -2,6 +2,12 @@ name: Labeler
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
+
+# Only the latest push's labels matter; drop superseded runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   label:
     runs-on: ubuntu-latest
@@ -10,6 +16,5 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # repo-token defaults to github.token, so it isn't passed explicitly.
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
-        with:
-          repo-token: "${{ secrets.GITHUB_TOKEN }}"

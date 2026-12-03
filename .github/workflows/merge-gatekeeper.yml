@@ -6,6 +6,12 @@ on:
     branches:
       - main
 
+# A new push makes the old SHA's gatekeeper result irrelevant (the required
+# check is per-commit), so stop polling for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   merge-gatekeeper:
     runs-on: ubuntu-latest
