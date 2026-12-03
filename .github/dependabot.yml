@@ -7,22 +7,26 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # Group minor/patch into one PR; majors arrive as separate PRs so a
+    # breaking bump is easy to spot and revert.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "monthly"
-    # react and react-dom must stay on matching versions -- the renderer
-    # depends on it -- but Dependabot does not pair them by default the way
-    # it auto-pairs a package with its own @types/* package. Group them (and
-    # their types) explicitly so they always bump together in one PR.
+    # One group: every update shares package-lock.json, so separate PRs
+    # conflict and force rebases. This also keeps react/react-dom in step.
     groups:
-      react:
+      npm-dependencies:
         patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
+          - "*"
     ignore:
       - dependency-name: "*"
         update-types:

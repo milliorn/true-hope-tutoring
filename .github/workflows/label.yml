@@ -2,6 +2,9 @@ name: Labeler
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
+
+# No concurrency group: a cancelled run would read as a failed check to merge-gatekeeper.
+
 jobs:
   label:
     runs-on: ubuntu-latest
@@ -11,5 +14,3 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
-        with:
-          repo-token: "${{ secrets.GITHUB_TOKEN }}"
