@@ -60,10 +60,18 @@ jobs:
       # Nothing rebases out-of-date Dependabot PRs: this relies on the main
       # ruleset NOT requiring branches to be up to date. If that rule is ever
       # enabled, queued PRs will sit BEHIND forever until rebased.
+      # Approve only on open/reopen: a Dependabot rebase fires `synchronize`,
+      # and re-approving then just stacks duplicate reviews on the PR
+      # (#259 collected three). Re-queueing auto-merge is idempotent, so that
+      # still runs on every event.
       - name: Allow — approve and merge
         if: steps.decision.outputs.action == 'allow'
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
-          gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
+          if [[ "$EVENT_ACTION" != "synchronize" ]]; then
+            gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
+          fi
           gh pr merge "$PR_URL" --squash --auto
 
       - name: Deny — unexpected update
