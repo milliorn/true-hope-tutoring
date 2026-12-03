@@ -9,7 +9,11 @@ on:
     branches: ["main"]
 
 # One run per PR at a time. We let the current run finish so an in-progress
-# squash merge isn't interrupted mid-flight.
+# squash merge isn't interrupted mid-flight. Unlike labeler/gatekeeper, the
+# group is kept: allow and deny runs must apply in event order, and GitHub
+# only cancels a *pending* middle run, so the latest event still wins. That
+# middle run is almost always on a superseded SHA, where a cancelled check
+# doesn't affect merge-gatekeeper on the head commit.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -81,12 +85,16 @@ jobs:
       # until Dependabot's next monthly run. A human decides instead.
       # An earlier allow run may have queued auto-merge (e.g. the group was
       # refreshed and its update-type changed), so turn that off first, or
-      # the PR would still merge. `|| true`: it errors when none is queued.
+      # the PR would still merge. Check first rather than `|| true`, so a real
+      # API failure fails this job instead of silently leaving the merge queued.
       # Comment once only, since rebases re-run this on every `synchronize`.
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
         run: |
-          gh pr merge "$PR_URL" --disable-auto || true
+          queued=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [[ "$queued" == "true" ]]; then
+            gh pr merge "$PR_URL" --disable-auto
+          fi
           already=$(gh pr view "$PR_URL" --json comments \
             --jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Not auto-merged")))] | length')
           if [[ "$already" != "0" ]]; then
