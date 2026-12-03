@@ -8,11 +8,17 @@ updates:
     schedule:
       interval: "monthly"
     # One PR per run instead of one per action: each PR fans out to five
-    # workflows plus Netlify, so separate PRs mostly multiply runs.
+    # workflows plus Netlify, so separate PRs mostly multiply runs. Majors
+    # stay out of the group so each arrives as its own PR: automerge.yml
+    # auto-merges Actions updates of any semver and CI never exercises the
+    # workflows themselves, so a breaking major should be isolated.
     groups:
       github-actions:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/"
