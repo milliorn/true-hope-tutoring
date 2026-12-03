@@ -9,11 +9,8 @@ on:
     branches: ["main"]
 
 # One run per PR at a time. We let the current run finish so an in-progress
-# squash merge isn't interrupted mid-flight. Unlike labeler/gatekeeper, the
-# group is kept: allow and deny runs must apply in event order, and GitHub
-# only cancels a *pending* middle run, so the latest event still wins. That
-# middle run is almost always on a superseded SHA, where a cancelled check
-# doesn't affect merge-gatekeeper on the head commit.
+# squash merge isn't interrupted mid-flight, and allow/deny runs apply in
+# event order.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -65,11 +62,7 @@ jobs:
       # Nothing rebases out-of-date Dependabot PRs: this relies on the main
       # ruleset NOT requiring branches to be up to date. If that rule is ever
       # enabled, queued PRs will sit BEHIND forever until rebased.
-      # Approve only when no live approval from this workflow exists: a
-      # Dependabot rebase fires `synchronize`, and approving unconditionally
-      # stacked duplicate reviews (#259 collected three). Checking state
-      # rather than event type still re-approves if a review was dismissed or
-      # the first attempt failed. Re-queueing auto-merge is idempotent.
+      # Approve only if not already approved (rebases re-fire `synchronize`).
       - name: Allow — approve and merge
         if: steps.decision.outputs.action == 'allow'
         run: |
@@ -80,24 +73,17 @@ jobs:
           fi
           gh pr merge "$PR_URL" --squash --auto
 
-      # Leave the PR open instead of closing it: npm and Actions updates are
-      # grouped, so closing would drop every other safe bump in the group
-      # until Dependabot's next monthly run. A human decides instead.
-      # An earlier allow run may have queued auto-merge (e.g. the group was
-      # refreshed and its update-type changed), so turn that off first, or
-      # the PR would still merge. Check first rather than `|| true`, so a real
-      # API failure fails this job instead of silently leaving the merge queued.
-      # Comment once only, since rebases re-run this on every `synchronize`.
+      # Disable any auto-merge an earlier allow run queued, then comment once.
+      # The PR stays open for a human: closing a grouped PR would drop every
+      # other bump in it until the next monthly run.
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
         run: |
-          queued=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
-          if [[ "$queued" == "true" ]]; then
+          pr=$(gh pr view "$PR_URL" --json autoMergeRequest,comments)
+          if [[ $(jq '.autoMergeRequest != null' <<< "$pr") == "true" ]]; then
             gh pr merge "$PR_URL" --disable-auto
           fi
-          already=$(gh pr view "$PR_URL" --json comments \
-            --jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Not auto-merged")))] | length')
-          if [[ "$already" != "0" ]]; then
-            exit 0
+          already=$(jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Not auto-merged")))] | length' <<< "$pr")
+          if [[ "$already" == "0" ]]; then
+            gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
           fi
-          gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
