@@ -67,7 +67,7 @@ jobs:
         if: steps.decision.outputs.action == 'allow'
         run: |
           approved=$(gh pr view "$PR_URL" --json reviews \
-            --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
+            --jq '[.reviews[] | select((.author.login | IN("github-actions", "github-actions[bot]")) and .state == "APPROVED")] | length')
           if [[ "$approved" == "0" ]]; then
             gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
           fi
@@ -83,7 +83,7 @@ jobs:
           if [[ $(jq '.autoMergeRequest != null' <<< "$pr") == "true" ]]; then
             gh pr merge "$PR_URL" --disable-auto
           fi
-          already=$(jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Not auto-merged")))] | length' <<< "$pr")
+          already=$(jq '[.comments[] | select((.author.login | IN("github-actions", "github-actions[bot]")) and (.body | startswith("Not auto-merged")))] | length' <<< "$pr")
           if [[ "$already" == "0" ]]; then
             gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
           fi
