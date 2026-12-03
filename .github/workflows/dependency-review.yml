@@ -28,9 +28,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # No checkout: the action diffs the base and head dependency graphs
-      # through the GitHub API. A checkout is only needed for a local
-      # config-file, which this workflow does not use.
       # Scan changed dependency files and fail if any known vulnerability
       # at low severity or higher is introduced by this PR.
       # Commonly enabled options, see https://github.com/actions/dependency-review-action#configuration-options for all available options.

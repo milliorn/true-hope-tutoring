@@ -3,10 +3,7 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 
-# No concurrency group on purpose: merge-gatekeeper waits on this check, and
-# GitHub cancels runs in a group (even pending ones with cancel-in-progress
-# false), which could leave a cancelled check that reads as a failure. Runs
-# take ~10s and only add labels, so overlapping runs are harmless.
+# No concurrency group: a cancelled run would read as a failed check to merge-gatekeeper.
 
 jobs:
   label:
@@ -16,5 +13,4 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # repo-token defaults to github.token, so it isn't passed explicitly.
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
