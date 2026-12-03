@@ -4,10 +4,11 @@ name: "Dependency review"
 
 # Run on every pull request targeting main.
 # Scans dependency manifest changes against GitHub's advisory database for known CVEs.
-# When set as a required status check, this blocks automerge (and manual merges)
-# if a vulnerable dependency is introduced -- even via Dependabot patch/minor PRs.
+# Enforced through merge-gatekeeper (the only required check on main), so a
+# failure here blocks automerge (and manual merges) if a vulnerable dependency
+# is introduced -- even via Dependabot patch/minor PRs.
 # Note: no paths filter -- the action exits cleanly when no manifests changed,
-# which keeps the required status check satisfied for all PRs.
+# so every PR gets a passing result for merge-gatekeeper to see.
 on:
   pull_request:
     branches: ["main"]
