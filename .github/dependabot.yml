@@ -7,22 +7,27 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # One PR per run instead of one per action: each PR fans out to five
+    # workflows plus Netlify, so separate PRs mostly multiply runs.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "monthly"
-    # react and react-dom must stay on matching versions -- the renderer
-    # depends on it -- but Dependabot does not pair them by default the way
-    # it auto-pairs a package with its own @types/* package. Group them (and
-    # their types) explicitly so they always bump together in one PR.
+    # Every npm update shares package-lock.json, so separate PRs conflict as
+    # soon as one merges and Dependabot has to rebase the rest one at a time
+    # (Dec 2026: 6 PRs -> 3 extra rebase runs, one PR rebased twice). A single
+    # group bumps everything in one PR. It also keeps react and react-dom on
+    # matching versions, which the renderer requires and Dependabot does not
+    # pair by default. Majors are ignored below, so the group is patch/minor.
     groups:
-      react:
+      npm-dependencies:
         patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
+          - "*"
     ignore:
       - dependency-name: "*"
         update-types:
