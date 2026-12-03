@@ -9,9 +9,10 @@ updates:
       interval: "monthly"
     # One PR per run instead of one per action: each PR fans out to five
     # workflows plus Netlify, so separate PRs mostly multiply runs. Majors
-    # stay out of the group so each arrives as its own PR: automerge.yml
-    # auto-merges Actions updates of any semver and CI never exercises the
-    # workflows themselves, so a breaking major should be isolated.
+    # stay out of the group so each arrives as its own PR. automerge.yml still
+    # auto-merges them and CI never exercises the workflows themselves, so
+    # this does not add review; it keeps a breaking major in one small commit
+    # that is easy to spot and revert, rather than mixed in with routine bumps.
     groups:
       github-actions:
         patterns:
