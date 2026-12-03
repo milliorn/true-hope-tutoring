@@ -79,7 +79,17 @@ jobs:
       # Leave the PR open instead of closing it: npm and Actions updates are
       # grouped, so closing would drop every other safe bump in the group
       # until Dependabot's next monthly run. A human decides instead.
+      # An earlier allow run may have queued auto-merge (e.g. the group was
+      # refreshed and its update-type changed), so turn that off first, or
+      # the PR would still merge. `|| true`: it errors when none is queued.
+      # Comment once only, since rebases re-run this on every `synchronize`.
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
         run: |
+          gh pr merge "$PR_URL" --disable-auto || true
+          already=$(gh pr view "$PR_URL" --json comments \
+            --jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Not auto-merged")))] | length')
+          if [[ "$already" != "0" ]]; then
+            exit 0
+          fi
           gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
