@@ -1,9 +1,9 @@
 # Verifies the app still type-checks and builds on every PR, including
 # Dependabot's. automerge.yml only inspects Dependabot's update metadata
 # (patch/minor/major) -- it never installs or builds anything, so a patch
-# release that breaks the Vite build would otherwise merge unchecked. Add this
-# workflow's job as a required status check (alongside merge-gatekeeper) so
-# that no longer happens.
+# release that breaks the Vite build would otherwise merge unchecked. The
+# `build` job is enforced through merge-gatekeeper (the only required check
+# on main), which waits for every other check on the PR to pass.
 name: CI
 
 on:
@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
