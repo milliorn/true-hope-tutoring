@@ -3,12 +3,10 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 
-# Queue rather than cancel: merge-gatekeeper waits on this check, and a
-# cancelled run on the same head SHA (e.g. a quick close/reopen) could read
-# as a failure. Runs take ~10s, so cancelling saved almost nothing.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+# No concurrency group on purpose: merge-gatekeeper waits on this check, and
+# GitHub cancels runs in a group (even pending ones with cancel-in-progress
+# false), which could leave a cancelled check that reads as a failure. Runs
+# take ~10s and only add labels, so overlapping runs are harmless.
 
 jobs:
   label:
