@@ -19,7 +19,7 @@ concurrency:
 
 # Minimum permissions needed:
 # - pull-requests: approve and comment on PRs
-# - contents: enable auto-merge (writes to the merge queue)
+# - contents: enable auto-merge (gh pr merge --auto)
 permissions:
   pull-requests: write
   contents: write
