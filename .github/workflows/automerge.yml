@@ -9,14 +9,17 @@ on:
     branches: ["main"]
 
 # One run per PR at a time. We let the current run finish so an in-progress
-# squash merge isn't interrupted mid-flight.
+# squash merge isn't interrupted mid-flight. GitHub keeps only one pending
+# run per group: a newer event replaces an older pending one, so the latest
+# event's decision is the one that runs next (intermediate events may be
+# skipped, which is fine since each run re-reads the PR's current state).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 # Minimum permissions needed:
 # - pull-requests: approve and comment on PRs
-# - contents: enable auto-merge (writes to the merge queue)
+# - contents: enable auto-merge (gh pr merge --auto)
 permissions:
   pull-requests: write
   contents: write
@@ -55,18 +58,34 @@ jobs:
             echo "action=deny" >> "$GITHUB_OUTPUT"
           fi
 
-      # --auto queues the merge so all required branch protection checks must
-      # pass first (e.g. dependency-review) before the merge goes through.
+      # --auto queues the merge so merge-gatekeeper (the only required check
+      # on main, which waits for every other check, dependency-review and CI
+      # included) must pass before the merge goes through.
       # Nothing rebases out-of-date Dependabot PRs: this relies on the main
       # ruleset NOT requiring branches to be up to date. If that rule is ever
       # enabled, queued PRs will sit BEHIND forever until rebased.
+      # Approve only if not already approved (rebases re-fire `synchronize`).
       - name: Allow — approve and merge
         if: steps.decision.outputs.action == 'allow'
         run: |
-          gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
+          approved=$(gh pr view "$PR_URL" --json reviews \
+            --jq '[.reviews[] | select((.author.login | IN("github-actions", "github-actions[bot]")) and .state == "APPROVED")] | length')
+          if [[ "$approved" == "0" ]]; then
+            gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
+          fi
           gh pr merge "$PR_URL" --squash --auto
 
+      # Disable any auto-merge an earlier allow run queued, then comment once.
+      # The PR stays open for a human: closing a grouped PR would drop every
+      # other bump in it until the next monthly run.
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
         run: |
-          gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
+          pr=$(gh pr view "$PR_URL" --json autoMergeRequest,comments)
+          if [[ $(jq '.autoMergeRequest != null' <<< "$pr") == "true" ]]; then
+            gh pr merge "$PR_URL" --disable-auto
+          fi
+          already=$(jq '[.comments[] | select((.author.login | IN("github-actions", "github-actions[bot]")) and (.body | startswith("Not auto-merged")))] | length' <<< "$pr")
+          if [[ "$already" == "0" ]]; then
+            gh pr comment "$PR_URL" --body "Not auto-merged: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Review manually, and check dependabot.yml if this is unexpected."
+          fi

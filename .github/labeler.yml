@@ -20,8 +20,6 @@ configuration:
   - changed-files:
       - any-glob-to-any-file:
           - vite.config.ts
-          - tsconfig.json
-          - tsconfig.node.json
           - tsconfig*.json
           - postcss.config.js
           - package.json
